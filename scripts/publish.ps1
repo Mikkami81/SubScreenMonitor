@@ -23,17 +23,19 @@ if ($dotnetCmd) {
     }
 }
 
-function Invoke-PublishSingleFile([string]$outDir, [bool]$isSelfContained, [bool]$excludeWwwRoot) {
+function Invoke-PublishSingleFile([string]$outDir, [bool]$isSelfContained) {
     if (Test-Path $outDir) {
         Remove-Item -Path $outDir -Recurse -Force
     }
     $scArg = if ($isSelfContained) { "true" } else { "false" }
-    Write-Host "Publishing (self-contained=$scArg) -> $outDir"
+    $compressArg = if ($isSelfContained) { "true" } else { "false" }
+    Write-Host "Publishing (self-contained=$scArg, compressed=$compressArg) -> $outDir"
     & $dotnetExe publish $projectPath `
         -c Release `
         -r win-x64 `
         --self-contained $scArg `
         -p:PublishSingleFile=true `
+        -p:EnableCompressionInSingleFile=$compressArg `
         -p:IncludeNativeLibrariesForSelfExtract=true `
         -p:DebugType=None `
         -p:DebugSymbols=false `
@@ -43,48 +45,47 @@ function Invoke-PublishSingleFile([string]$outDir, [bool]$isSelfContained, [bool
     }
     Get-ChildItem -Path $outDir -Filter "*.pdb" -Recurse | Remove-Item -Force -ErrorAction SilentlyContinue
     Get-ChildItem -Path $outDir -Filter "*.xml" -Recurse | Remove-Item -Force -ErrorAction SilentlyContinue
-    if ($excludeWwwRoot) {
-        $w = Join-Path $outDir "wwwroot"
-        if (Test-Path $w) { Remove-Item -Path $w -Recurse -Force }
-    }
 }
 
-if ($Mode -eq "release") {
-    if (Test-Path $releaseDir) {
-        Remove-Item -Path $releaseDir -Recurse -Force
-    }
-    New-Item -ItemType Directory -Path $releaseDir -Force | Out-Null
+function Build-ReleasePair([string]$variant, [bool]$isSelfContained) {
+    $stagingDir = Join-Path $repoRoot "artifacts\_staging_$variant"
+    Invoke-PublishSingleFile -outDir $stagingDir -isSelfContained $isSelfContained
 
-    $stagingDir = Join-Path $repoRoot "artifacts\_staging_sc"
-    Invoke-PublishSingleFile -outDir $stagingDir -isSelfContained $true -excludeWwwRoot $false
+    $exeSrc = Join-Path $stagingDir "SubScreenMonitor.exe"
+    $exeDst = Join-Path $releaseDir "SubScreenMonitor-v$Version-win-x64-$variant.exe"
+    Copy-Item -Path $exeSrc -Destination $exeDst -Force
 
-    $singleExeSrc = Join-Path $stagingDir "SubScreenMonitor.exe"
-    $singleExeDst = Join-Path $releaseDir "SubScreenMonitor-v$Version-win-x64.exe"
-    Copy-Item -Path $singleExeSrc -Destination $singleExeDst -Force
-
-    # 打包便携 ZIP（包含单文件 exe、外置 wwwroot、README、LICENSE）
-    $zipStage = Join-Path $repoRoot "artifacts\_staging_zip\SubScreenMonitor-v$Version-win-x64"
+    $zipStage = Join-Path $repoRoot "artifacts\_staging_zip_$variant\SubScreenMonitor-v$Version-win-x64-$variant"
     if (Test-Path $zipStage) { Remove-Item -Path $zipStage -Recurse -Force }
     New-Item -ItemType Directory -Path $zipStage -Force | Out-Null
-    Copy-Item -Path $singleExeSrc -Destination (Join-Path $zipStage "SubScreenMonitor.exe") -Force
+    Copy-Item -Path $exeSrc -Destination (Join-Path $zipStage "SubScreenMonitor.exe") -Force
     Copy-Item -Path (Join-Path $stagingDir "wwwroot") -Destination (Join-Path $zipStage "wwwroot") -Recurse -Force
     Copy-Item -Path (Join-Path $repoRoot "README.md") -Destination (Join-Path $zipStage "README.md") -Force
     Copy-Item -Path (Join-Path $repoRoot "LICENSE") -Destination (Join-Path $zipStage "LICENSE") -Force
 
-    $zipDst = Join-Path $releaseDir "SubScreenMonitor-v$Version-win-x64.zip"
+    $zipDst = Join-Path $releaseDir "SubScreenMonitor-v$Version-win-x64-$variant.zip"
     Compress-Archive -Path "$zipStage\*" -DestinationPath $zipDst -Force
 
     Remove-Item -Path $stagingDir -Recurse -Force -ErrorAction SilentlyContinue
-    Remove-Item -Path (Join-Path $repoRoot "artifacts\_staging_zip") -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -Path (Join-Path $repoRoot "artifacts\_staging_zip_$variant") -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+if ($Mode -eq "release") {
+    New-Item -ItemType Directory -Path $releaseDir -Force | Out-Null
+
+    # 轻量推荐版（框架依赖，需 .NET 8 Desktop Runtime）
+    Build-ReleasePair -variant "lite" -isSelfContained $false
+    # 独立全量版（自包含免环境，已开启单文件压缩）
+    Build-ReleasePair -variant "standalone" -isSelfContained $true
 
     Write-Host "=== RELEASE ARTIFACTS READY ==="
-    Get-ChildItem -Path $releaseDir -File | Select-Object Name, @{Name="SizeMB"; Expression={[Math]::Round($_.Length / 1MB, 2)}} | Format-Table -AutoSize
+    Get-ChildItem -Path $releaseDir -File -Filter "SubScreenMonitor-v$Version-win-x64-*" | Sort-Object Name | Select-Object Name, @{Name="SizeMB"; Expression={[Math]::Round($_.Length / 1MB, 2)}} | Format-Table -AutoSize
     exit 0
 }
 
 $outputDir = Join-Path $repoRoot "artifacts\SubScreenMonitor-win-x64-$Mode"
 $selfContainedBool = ($Mode -eq "self-contained")
-Invoke-PublishSingleFile -outDir $outputDir -isSelfContained $selfContainedBool -excludeWwwRoot $false
+Invoke-PublishSingleFile -outDir $outputDir -isSelfContained $selfContainedBool
 
 $files = Get-ChildItem -Path $outputDir -Recurse -File
 $totalMb = [Math]::Round((($files | Measure-Object -Property Length -Sum).Sum) / 1MB, 2)
