@@ -25,8 +25,10 @@
 
 ### 下载与运行
 前往 [Releases](https://github.com/Mikkami81/SubScreenMonitor/releases) 下载：
-- **`SubScreenMonitor-v1.0.0-win-x64.exe`**：自包含真单文件版，免装 .NET 运行时，双击即用。
-- **`SubScreenMonitor-v1.0.0-win-x64.zip`**：便携压缩包版。
+- **轻量推荐版（优先推荐：`.exe` 约 14.6 MB / `.zip` 约 5.6 MB）**：`SubScreenMonitor-v1.0.0-win-x64-lite.exe` / `-lite.zip`
+  - 需要系统已安装微软官方 **[.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/8.0)**（若尚未安装，建议前往微软官网安装一次，之后体积最轻、更新最快）。
+- **独立免环境版（`.exe` 约 72 MB / `.zip` 约 66.5 MB）**：`SubScreenMonitor-v1.0.0-win-x64-standalone.exe` / `-standalone.zip`
+  - 已内置完整 .NET 8 运行时，无需安装任何额外环境，下载即用。
 
 普通权限下即可使用基础监控；开启 **ETW 游戏帧率**、**PawnIO CPU 传感器** 或 **高权限免 UAC 自启** 时，右键托盘或设置页点击「以管理员权限重启」。
 
@@ -51,8 +53,10 @@ An ultra-lightweight, minimalist secondary-screen hardware performance monitor f
 
 ### Download & Usage
 Grab the latest build from [Releases](https://github.com/Mikkami81/SubScreenMonitor/releases):
-- **`SubScreenMonitor-v1.0.0-win-x64.exe`**: Self-contained single-file executable (no .NET runtime required).
-- **`SubScreenMonitor-v1.0.0-win-x64.zip`**: Packaged portable archive.
+- **Lite Build (Recommended: ~14.6 MB `.exe` / ~5.6 MB `.zip`)**: `SubScreenMonitor-v1.0.0-win-x64-lite.exe` / `-lite.zip`
+  - Requires the official **[.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/8.0)** from Microsoft. Recommended for the smallest footprint.
+- **Standalone Build (~72 MB `.exe` / ~66.5 MB `.zip`)**: `SubScreenMonitor-v1.0.0-win-x64-standalone.exe` / `-standalone.zip`
+  - Self-contained with the .NET 8 runtime bundled—no extra runtime installation needed.
 
 Standard users get full CPU/GPU/RAM/Disk/Network monitoring. Restart as Administrator from the tray menu or Settings to enable ETW FPS, PawnIO CPU sensors, or elevated no-UAC auto-start.
 
@@ -75,7 +79,11 @@ Windows 11 のデュアル／マルチモニター環境向けに設計された
 - **快適なサブモニター体験**：PerMonitorV2 高DPI対応、タスクバーを残す**ボーダーレス最大化**（全画面切替可）、タスクバー／`Alt+Tab` 表示切替、フォーカスロック、右上の控えめな非表示／終了ボタン、UAC確認なしの自動起動。
 
 ### ダウンロード
-[Releases](https://github.com/Mikkami81/SubScreenMonitor/releases) から **単一ファイル版 `.exe`** または **ポータブル `.zip`** をダウンロードして起動できます。ETW FPS や PawnIO センサーを使う場合はトレイメニューから「管理者として再起動」を実行してください。
+[Releases](https://github.com/Mikkami81/SubScreenMonitor/releases) からダウンロードできます：
+- **軽量版（推奨・`.exe` 約 14.6 MB / `.zip` 約 5.6 MB）**：`-lite.exe` / `-lite.zip`（Microsoft 公式の **[.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/8.0)** が必要です。軽量なためこちらの利用をおすすめします）
+- **スタンドアロン版（`.exe` 約 72 MB / `.zip` 約 66.5 MB）**：`-standalone.exe` / `-standalone.zip`（ランタイム同梱・追加インストール不要）
+
+ETW FPS や PawnIO センサーを使う場合はトレイメニューから「管理者として再起動」を実行してください。
 
 ---
 
@@ -96,7 +104,11 @@ Windows 11 듀얼/멀티 모니터 사용자를 위한 초경량·미니멀 보�
 - **보조 모니터 최적화**: PerMonitorV2 고DPI 정렬, 작업 표시줄을 유지하는 **테두리 없는 최대화**(전체 화면 전환 가능), 작업 표시줄/`Alt+Tab` 표시 토글, 포커스 잠금, 우상단 저침습 숨기기/종료 버튼, 작업 스케줄러 기반 무 UAC 자동 실행.
 
 ### 다운로드
-[Releases](https://github.com/Mikkami81/SubScreenMonitor/releases) 에서 **단일 파일 `.exe`** 또는 **포터블 `.zip`** 을 받아 바로 실행할 수 있습니다. ETW FPS 및 PawnIO CPU 센서는 트레이 메뉴에서 「관리자 권한으로 재시작」으로 활성화합니다.
+[Releases](https://github.com/Mikkami81/SubScreenMonitor/releases) 에서 다운로드할 수 있습니다:
+- **경량 버전 (권장, `.exe` 약 14.6 MB / `.zip` 약 5.6 MB)**: `-lite.exe` / `-lite.zip` (Microsoft 공식 **[.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/8.0)** 필요, 가장 가벼워 우선 권장)
+- **독립 실행 버전 (`.exe` 약 72 MB / `.zip` 약 66.5 MB)**: `-standalone.exe` / `-standalone.zip` (.NET 런타임 내장, 별도 설치 불필요)
+
+ETW FPS 및 PawnIO CPU 센서는 트레이 메뉴에서 「관리자 권한으로 재시작」으로 활성화합니다.
 
 ---
 
@@ -117,7 +129,9 @@ Moniteur de performances matérielles minimaliste et ultra-léger conçu pour le
 - **Ergonomie multi-écrans** : PerMonitorV2 DPI, mode **sans bordure maximisé (barre des tâches visible)** ou **plein écran**, bascule barre des tâches/`Alt+Tab`, verrouillage du focus, boutons discrets masquer/fermer et démarrage automatique sans UAC.
 
 ### Téléchargement
-Disponible dans [Releases](https://github.com/Mikkami81/SubScreenMonitor/releases) en version **`.exe` autonome unique** et en archive portable **`.zip`**.
+Disponible dans [Releases](https://github.com/Mikkami81/SubScreenMonitor/releases) :
+- **Version légère (Recommandée, ~14,6 Mo `.exe` / ~5,6 Mo `.zip`)** : `-lite.exe` / `-lite.zip` (nécessite le **[.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/8.0)** officiel de Microsoft).
+- **Version autonome (~72 Mo `.exe` / ~66,5 Mo `.zip`)** : `-standalone.exe` / `-standalone.zip` (runtime .NET inclus, aucune installation supplémentaire).
 
 ---
 
@@ -138,7 +152,9 @@ Ein ultraleichter, minimalistischer Hardware-Monitor für Zweitbildschirme unter
 - **Zweitbildschirm-Komfort**: PerMonitorV2-DPI, standardmäßig **rahmenlos maximiert (Taskleiste sichtbar)** plus optionalem **Vollbild**, Taskleisten-/`Alt+Tab`-Umschalter, Fokus-Sperre, dezente Ausblenden-/Schließen-Schaltflächen und Autostart ohne UAC-Dialog.
 
 ### Download
-In den [Releases](https://github.com/Mikkami81/SubScreenMonitor/releases) als eigenständige **`.exe`-Einzeldatei** sowie als portables **`.zip`-Archiv** verfügbar.
+In den [Releases](https://github.com/Mikkami81/SubScreenMonitor/releases) verfügbar:
+- **Lite-Version (Empfohlen, ca. 14,6 MB `.exe` / 5,6 MB `.zip`)**: `-lite.exe` / `-lite.zip` (benötigt die offizielle **[.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/8.0)** von Microsoft).
+- **Standalone-Version (ca. 72 MB `.exe` / 66,5 MB `.zip`)**: `-standalone.exe` / `-standalone.zip` (inkl. .NET-Laufzeit, keine zusätzliche Installation nötig).
 
 ---
 
