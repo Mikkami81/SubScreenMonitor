@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>副屏监视器 · 设置</title>
+  <link rel="stylesheet" href="styles/tokens.css" />
+  <link rel="stylesheet" href="styles/settings.css" />
+</head>
+<body>
+  <div class="settings-shell">
+    <header class="settings-header">
+      <h1 data-i18n="settingsHeading">外观与监控设置</h1>
+      <span class="save-hint" data-i18n="saveHint">所有改动实时生效并自动保存</span>
+    </header>
+
+    <div class="settings-content">
+      <!-- 显示与采集 -->
+      <section class="panel">
+        <h2 data-i18n="secDisplay">显示与采集</h2>
+        <div class="field-grid">
+          <label class="field">
+            <span data-i18n="lblLanguage">界面语言 / Language</span>
+            <select id="opt-language"></select>
+          </label>
+          <label class="field">
+            <span data-i18n="lblTargetDisplay">目标副屏</span>
+            <select id="opt-display"></select>
+          </label>
+          <label class="field">
+            <span data-i18n="lblRefreshInterval">刷新间隔</span>
+            <select id="opt-interval">
+              <option value="500" data-i18n="opt500">500 ms（流畅）</option>
+              <option value="1000" data-i18n="opt1000">1000 ms（均衡）</option>
+              <option value="2000" data-i18n="opt2000">2000 ms（省电）</option>
+            </select>
+          </label>
+          <label class="field">
+            <span data-i18n="lblDisplayMode">显示模式</span>
+            <select id="opt-display-mode">
+              <option value="maximized" data-i18n="optMaximized">无边框最大化（保留副屏任务栏，推荐）</option>
+              <option value="fullscreen" data-i18n="optFullscreen">全屏覆盖（隐藏任务栏）</option>
+            </select>
+          </label>
+          <label class="field field-full">
+            <span data-i18n="lblGpuIndex">监控显卡（NVIDIA NVML）</span>
+            <select id="opt-gpu-index">
+              <option value="" data-i18n="optGpuAuto">自动选择（优先最大显存独显）</option>
+            </select>
+          </label>
+        </div>
+        <div class="toggle-row">
+          <label class="toggle">
+            <input id="opt-show-taskbar" type="checkbox" />
+            <span data-i18n="chkShowTaskbar">在任务栏与 Alt+Tab 中显示</span>
+          </label>
+          <label class="toggle">
+            <input id="opt-prevent-focus" type="checkbox" />
+            <span data-i18n="chkPreventFocus">防误触锁定（禁止点击获取焦点）</span>
+          </label>
+          <label class="toggle">
+            <input id="opt-topmost" type="checkbox" />
+            <span data-i18n="chkTopmost">始终置顶副屏窗口</span>
+          </label>
+          <label class="toggle">
+            <input id="opt-paused" type="checkbox" />
+            <span data-i18n="chkPaused">暂停监控数据刷新</span>
+          </label>
+        </div>
+        <div class="autostart-box">
+          <div class="toggle-row">
+            <label class="toggle">
+              <input id="opt-autostart" type="checkbox" />
+              <span data-i18n="chkAutoStart">开机静默自启（任务计划程序）</span>
+            </label>
+            <label id="wrap-autostart-elevated" class="toggle hidden">
+              <input id="opt-autostart-elevated" type="checkbox" />
+              <span data-i18n="chkAutoStartElevated">高权限免 UAC 弹窗启动</span>
+            </label>
+          </div>
+          <p id="autostart-status" class="status-note">未开启开机自启。</p>
+        </div>
+      </section>
+
+      <!-- 硬件基准与高温预警 -->
+      <section class="panel">
+        <h2 data-i18n="secBench">频率基准与温度预警</h2>
+        <div class="field-grid">
+          <label class="field">
+            <span data-i18n="lblCpuMax">CPU 最高睿频上限 (MHz，留空自动)</span>
+            <input id="opt-cpu-max" type="number" min="1000" max="9000" step="100" placeholder="自动适配" />
+          </label>
+          <label class="field">
+            <span data-i18n="lblGpuMax">GPU 最高加速上限 (MHz，留空自动)</span>
+            <input id="opt-gpu-max" type="number" min="500" max="5000" step="50" placeholder="自动读取 NVML" />
+          </label>
+          <label class="field">
+            <span data-i18n="lblCpuWarn">CPU 高温预警 (°C)</span>
+            <input id="opt-cpu-warn" type="number" min="50" max="110" />
+          </label>
+          <label class="field">
+            <span data-i18n="lblGpuWarn">GPU 高温预警 (°C)</span>
+            <input id="opt-gpu-warn" type="number" min="50" max="105" />
+          </label>
+        </div>
+      </section>
+
+      <!-- 传感器与帧率引擎 -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2 data-i18n="secEngine">传感器与帧率引擎</h2>
+          <button id="btn-restart-elevated" type="button" class="btn-primary hidden" data-i18n="btnRestartElev">以管理员权限重启</button>
+        </div>
+        <div class="field-grid">
+          <label class="field">
+            <span data-i18n="lblCpuSensorMode">CPU 温度 / 功耗来源</span>
+            <select id="opt-cpu-sensor-mode">
+              <option value="none" data-i18n="optSensorNone">纯净电竞模式（零驱动，默认）</option>
+              <option value="lhm" data-i18n="optSensorLhm">内置安全驱动（LibreHardwareMonitor · PawnIO）</option>
+              <option value="hwinfo" data-i18n="optSensorHwinfo">HWiNFO64 共享内存桥接</option>
+            </select>
+          </label>
+          <div class="field">
+            <span data-i18n="lblEtwFps">无注入游戏帧率</span>
+            <label class="toggle inline-toggle">
+              <input id="opt-enable-etw-fps" type="checkbox" />
+              <span data-i18n="chkEnableEtw">启用 ETW 主屏帧率与 1% Low 监控</span>
+            </label>
+          </div>
+        </div>
+        <p id="engine-status" class="status-note">正在读取运行权限与引擎状态…</p>
+      </section>
+
+      <!-- 主题配色 -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2 data-i18n="secTheme">主题配色</h2>
+          <div class="btn-row">
+            <button id="btn-import-theme" type="button" class="btn-ghost" data-i18n="btnImportTheme">导入配色</button>
+            <button id="btn-export-theme" type="button" class="btn-ghost" data-i18n="btnExportTheme">导出配色</button>
+            <button id="btn-reset-colors" type="button" class="btn-ghost" data-i18n="btnResetColors">恢复预设色板</button>
+          </div>
+        </div>
+        <div id="theme-grid" class="theme-grid"></div>
+
+        <details class="custom-colors-box">
+          <summary data-i18n="summaryCustomColors">自定义详细配色（点击展开取色器）</summary>
+          <div id="color-picker-grid" class="color-picker-grid"></div>
+        </details>
+      </section>
+
+      <!-- 壁纸设置 -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2 data-i18n="secWallpaper">副屏壁纸</h2>
+          <div class="btn-row">
+            <button id="btn-pick-wallpaper" type="button" class="btn-primary" data-i18n="btnPickWallpaper">选择壁纸文件</button>
+            <button id="btn-clear-wallpaper" type="button" class="btn-ghost hidden" data-i18n="btnClearWallpaper">移除壁纸</button>
+          </div>
+        </div>
+        <p id="wallpaper-status" class="status-note">当前为纯色模式。支持 PNG / JPG / WebP 图片、MP4 / WebM 循环视频及 SVG 动画。</p>
+
+        <!-- 条件显隐：未选择壁纸时整组隐藏 -->
+        <div id="wallpaper-blend-section" class="blend-section hidden">
+          <div class="slider-field">
+            <div class="slider-label">
+              <span data-i18n="lblCardOpacity">卡片不透明度</span>
+              <span id="val-card-opacity" class="tabular">72%</span>
+            </div>
+            <input id="opt-card-opacity" type="range" min="0" max="100" value="72" />
+          </div>
+
+          <div class="slider-field">
+            <div class="slider-label">
+              <span data-i18n="lblBorderOpacity">边框不透明度</span>
+              <span id="val-border-opacity" class="tabular">45%</span>
+            </div>
+            <input id="opt-border-opacity" type="range" min="0" max="100" value="45" />
+          </div>
+
+          <div class="slider-field">
+            <div class="slider-label">
+              <span data-i18n="lblDimOpacity">壁纸压暗遮罩</span>
+              <span id="val-dim-opacity" class="tabular">35%</span>
+            </div>
+            <input id="opt-dim-opacity" type="range" min="0" max="85" value="35" />
+          </div>
+
+          <div class="field-grid compact">
+            <label class="field">
+              <span data-i18n="lblFitMode">填充模式</span>
+              <select id="opt-fit-mode">
+                <option value="cover" data-i18n="optFitCover">铺满裁剪</option>
+                <option value="contain" data-i18n="optFitContain">完整居中</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="toggle-row">
+            <label class="toggle">
+              <input id="opt-text-shadow" type="checkbox" />
+              <span data-i18n="chkTextShadow">数字对比增强（轻微阴影）</span>
+            </label>
+            <label id="wrap-pause-on-game" class="toggle hidden">
+              <input id="opt-pause-on-game" type="checkbox" />
+              <span data-i18n="chkPauseOnGame">主屏游戏时暂停动态壁纸</span>
+            </label>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script type="module" src="js/settings.js"></script>
+</body>
+</html>

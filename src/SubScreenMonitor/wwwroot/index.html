@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>副屏硬件监视器</title>
+  <link rel="stylesheet" href="styles/tokens.css" />
+  <link rel="stylesheet" href="styles/dashboard.css" />
+</head>
+<body>
+  <!-- 多介质壁纸层（默认隐藏，选择壁纸后启用） -->
+  <div id="wallpaper-layer" class="wallpaper-layer" aria-hidden="true">
+    <img id="wallpaper-img" class="wallpaper-media hidden" alt="" />
+    <video id="wallpaper-video" class="wallpaper-media hidden" muted loop playsinline preload="auto"></video>
+    <div id="wallpaper-dim" class="wallpaper-dim"></div>
+  </div>
+
+  <!-- 主仪表盘网格 -->
+  <main id="dashboard" class="dashboard">
+    <!-- 顶栏：大号时钟 + 游戏状态胶囊 + 网络上下行 -->
+    <header class="card topbar">
+      <div class="clock-group">
+        <span id="clock-time" class="clock-time tabular">00:00:00</span>
+        <span id="clock-date" class="clock-date">--月--日 周-</span>
+      </div>
+
+      <div id="game-pill" class="game-pill">
+        <span class="pill-dot"></span>
+        <span id="game-pill-text" class="pill-text">桌面待机中</span>
+      </div>
+
+      <div class="topbar-right">
+        <div class="net-group tabular">
+          <div class="net-item">
+            <span class="net-arrow up">▲</span>
+            <span id="net-up" class="net-value">0.0 KB/s</span>
+          </div>
+          <div class="net-item">
+            <span class="net-arrow down">▼</span>
+            <span id="net-down" class="net-value">0.0 KB/s</span>
+          </div>
+        </div>
+
+        <div class="win-controls" aria-label="窗口控制">
+          <button id="btn-win-hide" type="button" class="win-btn" title="隐藏到系统托盘">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <line x1="3" y1="8.5" x2="13" y2="8.5" />
+            </svg>
+          </button>
+          <button id="btn-win-close" type="button" class="win-btn win-btn-close" title="关闭副屏监视器">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <line x1="3.5" y1="3.5" x2="12.5" y2="12.5" />
+              <line x1="12.5" y1="3.5" x2="3.5" y2="12.5" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 中部三大核心卡片：CPU / GPU / 主屏状态与帧率 -->
+    <section class="metrics-row">
+      <!-- CPU 卡片 -->
+      <article id="card-cpu" class="card metric-card">
+        <div class="card-header">
+          <div class="card-title-wrap">
+            <span class="card-title accent-cpu">CPU</span>
+            <span id="cpu-name" class="card-subtitle">处理器</span>
+          </div>
+          <div class="header-badges tabular">
+            <span id="cpu-temp" class="badge">-- °C</span>
+            <span id="cpu-power" class="badge muted">-- W</span>
+          </div>
+        </div>
+
+        <div class="kpi-row">
+          <div class="kpi-block">
+            <span id="cpu-usage" class="kpi-primary tabular">0%</span>
+            <span id="cpu-usage-label" class="kpi-label">实时占用率</span>
+          </div>
+          <div class="kpi-block kpi-right">
+            <span id="cpu-freq" class="kpi-secondary tabular">0.00 GHz</span>
+            <span id="cpu-freq-cap" class="kpi-label">基准上限 -- GHz</span>
+          </div>
+        </div>
+
+        <div class="chart-wrap">
+          <div class="chart-legend">
+            <span>
+              <i class="dot dot-cpu"></i><span id="cpu-usage-legend">占用率 (%)</span>
+              <i class="dot dot-temp"></i><span id="cpu-temp-legend">温度 (°C)</span>
+            </span>
+            <span id="cpu-last60s" class="muted">近 60 秒</span>
+          </div>
+          <div class="chart-box">
+            <canvas id="chart-cpu-bg" class="chart-canvas"></canvas>
+            <canvas id="chart-cpu-fg" class="chart-canvas"></canvas>
+          </div>
+        </div>
+      </article>
+
+      <!-- GPU 卡片 -->
+      <article id="card-gpu" class="card metric-card">
+        <div class="card-header">
+          <div class="card-title-wrap">
+            <span class="card-title accent-gpu">GPU</span>
+            <span id="gpu-name" class="card-subtitle">显卡</span>
+          </div>
+          <div class="header-badges tabular">
+            <span id="gpu-temp" class="badge">-- °C</span>
+            <span id="gpu-power" class="badge muted">-- W</span>
+          </div>
+        </div>
+
+        <div class="kpi-row">
+          <div class="kpi-block">
+            <span id="gpu-usage" class="kpi-primary tabular">0%</span>
+            <span id="gpu-usage-label" class="kpi-label">核心占用率</span>
+          </div>
+          <div class="kpi-block kpi-right">
+            <span id="gpu-freq" class="kpi-secondary tabular">0 MHz</span>
+            <span id="gpu-freq-cap" class="kpi-label">最高加速 -- MHz</span>
+          </div>
+        </div>
+
+        <div class="vram-section">
+          <div class="vram-meta tabular">
+            <span id="gpu-vram-label">显存占用</span>
+            <span id="gpu-vram-text">0.0 / 0.0 GB (0%)</span>
+          </div>
+          <div class="progress-track">
+            <div id="gpu-vram-bar" class="progress-fill fill-gpu" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="chart-wrap">
+          <div class="chart-legend">
+            <span>
+              <i class="dot dot-gpu"></i><span id="gpu-usage-legend">占用率 (%)</span>
+              <i class="dot dot-temp"></i><span id="gpu-temp-legend">温度 (°C)</span>
+            </span>
+            <span id="gpu-fan" class="muted">风扇 --</span>
+          </div>
+          <div class="chart-box">
+            <canvas id="chart-gpu-bg" class="chart-canvas"></canvas>
+            <canvas id="chart-gpu-fg" class="chart-canvas"></canvas>
+          </div>
+        </div>
+      </article>
+
+      <!-- 主屏游戏帧率 / 状态卡片 -->
+      <article id="card-fps" class="card metric-card">
+        <div class="card-header">
+          <div class="card-title-wrap">
+            <span id="fps-title" class="card-title accent-fps">游戏帧率</span>
+            <span id="fps-mode-label" class="card-subtitle">ETW 无注入</span>
+          </div>
+          <div class="header-badges tabular">
+            <span id="primary-hz" class="badge">-- Hz</span>
+          </div>
+        </div>
+
+        <div class="kpi-row">
+          <div class="kpi-block">
+            <span id="fps-value" class="kpi-primary tabular">待机</span>
+            <span id="fps-status-sub" class="kpi-label">主屏桌面运行中</span>
+          </div>
+          <div class="kpi-block kpi-right">
+            <span id="fps-secondary-value" class="kpi-secondary tabular">00:00</span>
+            <span id="fps-secondary-label" class="kpi-label">系统已运行</span>
+          </div>
+        </div>
+
+        <div class="fps-note">
+          <span id="fps-detail-text">ETW 无注入监听已就绪，进入主屏游戏后自动显示实时 FPS、1% Low 与帧时间波动。</span>
+        </div>
+
+        <div class="chart-wrap">
+          <div class="chart-legend">
+            <span id="fps-chart-legend"><i class="dot dot-fps"></i>FPS / 帧时间 (ms)</span>
+            <span id="net-adapter" class="muted">网络</span>
+          </div>
+          <div class="chart-box">
+            <canvas id="chart-combo-bg" class="chart-canvas"></canvas>
+            <canvas id="chart-combo-fg" class="chart-canvas"></canvas>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- 底栏：内存 + 硬盘读写 -->
+    <section class="bottom-row">
+      <article class="card storage-card mem-card">
+        <div class="card-header">
+          <span id="mem-title" class="card-title">内存 (RAM)</span>
+          <span id="mem-text" class="badge tabular">0.0 / 0.0 GB</span>
+        </div>
+        <div class="mem-body">
+          <span id="mem-percent" class="mem-kpi tabular">0%</span>
+          <div class="progress-track progress-lg">
+            <div id="mem-bar" class="progress-fill fill-cpu" style="width: 0%"></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="card storage-card disk-card">
+        <div class="card-header">
+          <span id="disk-title" class="card-title">硬盘负载与实时读写</span>
+          <span id="disk-count" class="badge muted">0 块物理盘</span>
+        </div>
+        <div id="disk-list" class="disk-list tabular">
+          <div id="disk-loading" class="disk-empty">正在读取磁盘计数器…</div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

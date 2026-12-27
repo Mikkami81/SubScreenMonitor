@@ -1,0 +1,278 @@
+body {
+  background: #0b0e14;
+  color: #e2e8f0;
+  overflow-y: auto;
+}
+
+.settings-shell {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 20px 22px 32px;
+}
+
+.settings-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.settings-header h1 {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.save-hint {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.settings-content {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.panel {
+  background: #121722;
+  border: 1px solid #222b3d;
+  border-radius: 14px;
+  padding: 16px 18px;
+}
+
+.panel h2 {
+  font-size: 14px;
+  font-weight: 600;
+  color: #93c5fd;
+  margin-bottom: 12px;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.panel-head h2 {
+  margin-bottom: 0;
+}
+
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.field-grid.compact {
+  margin-top: 8px;
+}
+
+.field-full {
+  grid-column: 1 / -1;
+}
+
+.autostart-box {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #1e2636;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.field select,
+.field input[type="number"] {
+  background: #0b0e14;
+  border: 1px solid #283349;
+  border-radius: 8px;
+  color: #f1f5f9;
+  padding: 8px 10px;
+  font-size: 13px;
+  outline: none;
+}
+
+.field select:focus,
+.field input[type="number"]:focus {
+  border-color: #38bdf8;
+}
+
+.toggle-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 12px;
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #e2e8f0;
+  cursor: pointer;
+}
+
+.toggle input[type="checkbox"] {
+  accent-color: #38bdf8;
+  width: 15px;
+  height: 15px;
+}
+
+.inline-toggle {
+  min-height: 36px;
+}
+
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.theme-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid #283349;
+  background: #0b0e14;
+  color: #cbd5e1;
+  cursor: pointer;
+  font-size: 12px;
+  text-align: left;
+  transition: border-color 150ms ease;
+}
+
+.theme-card.active {
+  border-color: #38bdf8;
+  color: #f8fafc;
+}
+
+.theme-swatches {
+  display: flex;
+  gap: 4px;
+}
+
+.swatch {
+  flex: 1;
+  height: 12px;
+  border-radius: 4px;
+}
+
+.custom-colors-box {
+  margin-top: 12px;
+  border-top: 1px solid #1e2636;
+  padding-top: 10px;
+}
+
+.custom-colors-box summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: #94a3b8;
+  margin-bottom: 10px;
+}
+
+.color-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+
+.color-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #0b0e14;
+  border: 1px solid #222b3d;
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.color-item input[type="color"] {
+  width: 28px;
+  height: 20px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+}
+
+.btn-row {
+  display: flex;
+  gap: 8px;
+}
+
+.btn-primary,
+.btn-ghost {
+  border-radius: 8px;
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.btn-primary {
+  background: #0284c7;
+  color: #ffffff;
+}
+
+.btn-primary:hover {
+  background: #0369a1;
+}
+
+.btn-ghost {
+  background: transparent;
+  border-color: #334155;
+  color: #cbd5e1;
+}
+
+.btn-ghost:hover {
+  border-color: #64748b;
+  color: #f8fafc;
+}
+
+.status-note {
+  font-size: 12px;
+  color: #94a3b8;
+  line-height: 1.5;
+}
+
+.blend-section {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #1e2636;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.slider-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.slider-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.slider-field input[type="range"] {
+  width: 100%;
+  accent-color: #38bdf8;
+}

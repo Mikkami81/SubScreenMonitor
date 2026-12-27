@@ -1,0 +1,56 @@
+:root {
+  --bg-base: #040507;
+  --card-bg: #0d1017;
+  --card-border: #1c2230;
+  --card-bg-rgba: rgba(13, 16, 23, 1);
+  --card-border-rgba: rgba(28, 34, 48, 1);
+
+  --text-main: #f1f5f9;
+  --text-muted: #64748b;
+
+  --cpu-accent: #38bdf8;
+  --gpu-accent: #34d399;
+  --fps-accent: #e2e8f0;
+
+  --freq-tier-1: #94a3b8;
+  --freq-tier-2: #2dd4bf;
+  --freq-tier-3: #f59e0b;
+  --freq-tier-4: #fb7185;
+
+  --temp-warm: #fbbf24;
+  --temp-hot: #ef4444;
+
+  --wallpaper-dim: 0;
+  --metric-shadow: none;
+
+  --font-sans: "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+  --radius-card: 16px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  font-family: var(--font-sans);
+  background: var(--bg-base);
+  color: var(--text-main);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.muted {
+  color: var(--text-muted);
+}
