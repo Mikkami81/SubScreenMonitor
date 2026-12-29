@@ -6,10 +6,11 @@ const el = {
   display: document.getElementById("opt-display"),
   interval: document.getElementById("opt-interval"),
   displayMode: document.getElementById("opt-display-mode"),
+  windowLayer: document.getElementById("opt-window-layer"),
   gpuIndex: document.getElementById("opt-gpu-index"),
   showTaskbar: document.getElementById("opt-show-taskbar"),
+  autoElevate: document.getElementById("opt-auto-elevate"),
   preventFocus: document.getElementById("opt-prevent-focus"),
-  topmost: document.getElementById("opt-topmost"),
   paused: document.getElementById("opt-paused"),
   autoStart: document.getElementById("opt-autostart"),
   wrapAutoStartElevated: document.getElementById("wrap-autostart-elevated"),
@@ -281,9 +282,10 @@ function renderInit(config, displays, gpus, autoStart, runtimeStatus) {
 
   el.interval.value = String(state.refreshIntervalMs || 1000);
   el.displayMode.value = state.displayMode || "maximized";
-  el.showTaskbar.checked = Boolean(state.showInTaskbar ?? true);
+  el.windowLayer.value = state.windowLayer || (state.alwaysOnTop ? "topmost" : "normal");
+  el.showTaskbar.checked = Boolean(state.showInTaskbar ?? false);
+  el.autoElevate.checked = Boolean(state.autoElevateOnStart ?? true);
   el.preventFocus.checked = Boolean(state.preventFocus ?? false);
-  el.topmost.checked = Boolean(state.alwaysOnTop);
   el.paused.checked = Boolean(state.paused);
   el.cpuMax.value = state.cpuMaxFreqMhz ?? "";
   el.gpuMax.value = state.gpuMaxFreqMhz ?? "";
@@ -316,8 +318,17 @@ el.displayMode.addEventListener("change", () => {
   state.displayMode = el.displayMode.value;
   pushConfig();
 });
+el.windowLayer.addEventListener("change", () => {
+  state.windowLayer = el.windowLayer.value;
+  state.alwaysOnTop = state.windowLayer === "topmost";
+  pushConfig();
+});
 el.showTaskbar.addEventListener("change", () => {
   state.showInTaskbar = el.showTaskbar.checked;
+  pushConfig();
+});
+el.autoElevate.addEventListener("change", () => {
+  state.autoElevateOnStart = el.autoElevate.checked;
   pushConfig();
 });
 el.preventFocus.addEventListener("change", () => {
@@ -335,10 +346,6 @@ el.autoStart.addEventListener("change", () => {
 });
 el.autoStartElevated.addEventListener("change", () => {
   post({ type: "setAutoStart", enabled: true, runElevated: el.autoStartElevated.checked });
-});
-el.topmost.addEventListener("change", () => {
-  state.alwaysOnTop = el.topmost.checked;
-  pushConfig();
 });
 el.paused.addEventListener("change", () => {
   state.paused = el.paused.checked;

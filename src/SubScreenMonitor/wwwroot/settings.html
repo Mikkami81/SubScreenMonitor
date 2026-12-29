@@ -42,7 +42,15 @@
               <option value="fullscreen" data-i18n="optFullscreen">全屏覆盖（隐藏任务栏）</option>
             </select>
           </label>
-          <label class="field field-full">
+          <label class="field">
+            <span data-i18n="lblWindowLayer">窗口堆叠层级</span>
+            <select id="opt-window-layer">
+              <option value="normal" data-i18n="optLayerNormal">普通窗口（可正常前后切换）</option>
+              <option value="bottom" data-i18n="optLayerBottom">常驻副屏底层（其他窗口可叠在上方，不隐藏）</option>
+              <option value="topmost" data-i18n="optLayerTopmost">始终置顶副屏</option>
+            </select>
+          </label>
+          <label class="field">
             <span data-i18n="lblGpuIndex">监控显卡（NVIDIA NVML）</span>
             <select id="opt-gpu-index">
               <option value="" data-i18n="optGpuAuto">自动选择（优先最大显存独显）</option>
@@ -55,12 +63,12 @@
             <span data-i18n="chkShowTaskbar">在任务栏与 Alt+Tab 中显示</span>
           </label>
           <label class="toggle">
-            <input id="opt-prevent-focus" type="checkbox" />
-            <span data-i18n="chkPreventFocus">防误触锁定（禁止点击获取焦点）</span>
+            <input id="opt-auto-elevate" type="checkbox" />
+            <span data-i18n="chkAutoElevate">启动时自动请求管理员权限（拒绝则停用 ETW）</span>
           </label>
           <label class="toggle">
-            <input id="opt-topmost" type="checkbox" />
-            <span data-i18n="chkTopmost">始终置顶副屏窗口</span>
+            <input id="opt-prevent-focus" type="checkbox" />
+            <span data-i18n="chkPreventFocus">防误触锁定（禁止点击获取焦点）</span>
           </label>
           <label class="toggle">
             <input id="opt-paused" type="checkbox" />

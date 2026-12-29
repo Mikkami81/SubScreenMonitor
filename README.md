@@ -21,16 +21,16 @@
 - **丝滑低开销可视化**：60 秒滚动双线折线图（`Float32Array` 环形缓冲区 + 事件驱动单帧重绘），频率 4 档动态变色，禁用高开销毛玻璃滤镜。
 - **6 语言界面**：内置 **简体中文 / English / 日本語 / 한국어 / Français / Deutsch** 实时切换（仪表盘、设置页、托盘菜单同步更新）。
 - **主题与多介质壁纸**：5 套预设配色 + 14 项自定义取色 + **JSON 配色导入/导出**；支持 PNG/JPG/WebP 图片、MP4/WebM 循环视频与 SVG 动画，未添加壁纸时融合选项自动隐藏，支持主屏游戏时暂停动态壁纸。
-- **副屏友好体验**：PerMonitorV2 跨 DPI 贴合，默认**无边框最大化（保留副屏任务栏）**并可切换**全屏覆盖**；支持任务栏/`Alt+Tab` 显隐、防误触锁定、右上角低侵入隐藏/关闭按钮，以及任务计划程序开机免 UAC 静默自启。
+- **副屏友好体验**：PerMonitorV2 跨 DPI 贴合，默认**无边框最大化（保留副屏任务栏）**并可切换**全屏覆盖**；支持**常驻副屏底层（贴底显示）**、默认隐藏任务栏/`Alt+Tab` 条目（可按需开启）、防误触锁定、右上角低侵入**设置/隐藏/关闭**按钮、启动自动请求管理员权限（拒绝则自动停用 ETW 继续运行），以及任务计划程序开机免 UAC 静默自启。
 
 ### 下载与运行
 前往 [Releases](https://github.com/Mikkami81/SubScreenMonitor/releases) 下载：
-- **轻量推荐版（优先推荐：`.exe` 约 14.6 MB / `.zip` 约 5.6 MB）**：`SubScreenMonitor-v1.0.0-win-x64-lite.exe` / `-lite.zip`
+- **轻量推荐版（优先推荐：`.exe` 约 14.6 MB / `.zip` 约 5.65 MB）**：`SubScreenMonitor-v1.0.3-win-x64-lite.exe` / `-lite.zip`
   - 需要系统已安装微软官方 **[.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/8.0)**（若尚未安装，建议前往微软官网安装一次，之后体积最轻、更新最快）。
-- **独立免环境版（`.exe` 约 72 MB / `.zip` 约 66.5 MB）**：`SubScreenMonitor-v1.0.0-win-x64-standalone.exe` / `-standalone.zip`
+- **独立免环境版（`.exe` 约 72 MB / `.zip` 约 66.5 MB）**：`SubScreenMonitor-v1.0.3-win-x64-standalone.exe` / `-standalone.zip`
   - 已内置完整 .NET 8 运行时，无需安装任何额外环境，下载即用。
 
-普通权限下即可使用基础监控；开启 **ETW 游戏帧率**、**PawnIO CPU 传感器** 或 **高权限免 UAC 自启** 时，右键托盘或设置页点击「以管理员权限重启」。
+启动时默认自动请求管理员权限以启用 **ETW 游戏帧率** 与 **PawnIO CPU 传感器**；若拒绝提权，软件将以普通权限正常启动并自动关闭 ETW。
 
 ---
 
@@ -49,16 +49,16 @@ An ultra-lightweight, minimalist secondary-screen hardware performance monitor f
 - **Low-Overhead Visuals**: 60s rolling dual-line charts (`Float32Array` ring buffer + event-driven single-frame redraw), 4-tier dynamic clock coloring, and zero `backdrop-filter: blur()`.
 - **6 Built-in Languages**: Live switching between **简体中文 / English / 日本語 / 한국어 / Français / Deutsch** across the dashboard, settings window, and tray menu.
 - **Themes & Wallpapers**: 5 preset palettes, 14 custom color pickers, **JSON theme import/export**, and PNG/JPG/WebP, looping MP4/WebM, and SVG wallpapers with conditional blending controls and pause-on-game.
-- **Secondary Display Ergonomics**: PerMonitorV2 cross-DPI alignment, default **borderless maximized (keeps taskbar)** + optional **fullscreen**, taskbar/`Alt+Tab` toggle, optional focus lock, subtle top-right hide/close buttons, and silent Task Scheduler auto-start.
+- **Secondary Display Ergonomics**: PerMonitorV2 cross-DPI alignment, default **borderless maximized (keeps taskbar)** + optional **fullscreen**, **pin-to-bottom** Z-order layer, hidden from taskbar/`Alt+Tab` by default (toggleable), optional focus lock, subtle top-right **settings/hide/close** buttons, auto-elevation on launch (gracefully skips ETW if declined), and silent Task Scheduler auto-start.
 
 ### Download & Usage
 Grab the latest build from [Releases](https://github.com/Mikkami81/SubScreenMonitor/releases):
-- **Lite Build (Recommended: ~14.6 MB `.exe` / ~5.6 MB `.zip`)**: `SubScreenMonitor-v1.0.0-win-x64-lite.exe` / `-lite.zip`
+- **Lite Build (Recommended: ~14.6 MB `.exe` / ~5.65 MB `.zip`)**: `SubScreenMonitor-v1.0.3-win-x64-lite.exe` / `-lite.zip`
   - Requires the official **[.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/8.0)** from Microsoft. Recommended for the smallest footprint.
-- **Standalone Build (~72 MB `.exe` / ~66.5 MB `.zip`)**: `SubScreenMonitor-v1.0.0-win-x64-standalone.exe` / `-standalone.zip`
+- **Standalone Build (~72 MB `.exe` / ~66.5 MB `.zip`)**: `SubScreenMonitor-v1.0.3-win-x64-standalone.exe` / `-standalone.zip`
   - Self-contained with the .NET 8 runtime bundled—no extra runtime installation needed.
 
-Standard users get full CPU/GPU/RAM/Disk/Network monitoring. Restart as Administrator from the tray menu or Settings to enable ETW FPS, PawnIO CPU sensors, or elevated no-UAC auto-start.
+Auto-requests Administrator privileges on launch for ETW FPS and PawnIO CPU sensors; if declined, runs normally as a standard user with ETW disabled.
 
 ---
 
@@ -76,7 +76,7 @@ Windows 11 のデュアル／マルチモニター環境向けに設計された
   - **デスクトップマスコット誤検知対策**：メイン画面のアクティブウィンドウのみを対象とし、`WS_EX_LAYERED`・`WS_EX_TOOLWINDOW`・面積60%未満の小窓や非ゲームアプリを除外した上で3D描画を判定します。
 - **6言語対応**：**简体中文 / English / 日本語 / 한국어 / Français / Deutsch** を設定画面からリアルタイム切替可能（トレイメニュー連動）。
 - **テーマ・壁紙エンジン**：5種類のプリセット、14項目のカスタム配色、**JSON 配色インポート/エクスポート**、静止画 / ループ動画 (MP4/WebM) / SVG アニメ壁紙（ゲーム中の自動一時停止対応）。
-- **快適なサブモニター体験**：PerMonitorV2 高DPI対応、タスクバーを残す**ボーダーレス最大化**（全画面切替可）、タスクバー／`Alt+Tab` 表示切替、フォーカスロック、右上の控えめな非表示／終了ボタン、UAC確認なしの自動起動。
+- **快適なサブモニター体験**：PerMonitorV2 高DPI対応、タスクバーを残す**ボーダーレス最大化**（全画面切替可）、**最背面固定表示**、タスクバー／`Alt+Tab` 既定非表示（設定で切替可）、フォーカスロック、右上の控えめな**設定／非表示／終了**ボタン、起動時の自動昇格要求（拒否時はETW無効で起動）、UAC確認なしの自動起動。
 
 ### ダウンロード
 [Releases](https://github.com/Mikkami81/SubScreenMonitor/releases) からダウンロードできます：
@@ -101,7 +101,7 @@ Windows 11 듀얼/멀티 모니터 사용자를 위한 초경량·미니멀 보�
   - **데스크톱 펫/소형 창 오탐 방지**: 주 모니터 전면 활성 창만 대상으로 하며 `WS_EX_LAYERED`, `WS_EX_TOOLWINDOW`, 화면 면적 60% 미만 소형 창 및 일반 앱을 제외한 뒤 3D 렌더링 여부를 확인합니다.
 - **6개 언어 지원**: 설정에서 **简体中文 / English / 日本語 / 한국어 / Français / Deutsch** 실시간 전환(트레이 메뉴 연동).
 - **테마 및 배경화면**: 5종 프리셋, 14개 세부 색상 커스터마이징, **JSON 테마 내보내기/가져오기**, 이미지/MP4·WebM 반복 영상/SVG 애니메이션 배경(게임 시 자동 일시정지 지원).
-- **보조 모니터 최적화**: PerMonitorV2 고DPI 정렬, 작업 표시줄을 유지하는 **테두리 없는 최대화**(전체 화면 전환 가능), 작업 표시줄/`Alt+Tab` 표시 토글, 포커스 잠금, 우상단 저침습 숨기기/종료 버튼, 작업 스케줄러 기반 무 UAC 자동 실행.
+- **보조 모니터 최적화**: PerMonitorV2 고DPI 정렬, 작업 표시줄을 유지하는 **테두리 없는 최대화**(전체 화면 전환 가능), **맨 아래 고정 표시**, 작업 표시줄/`Alt+Tab` 기본 숨김(설정 가능), 포커스 잠금, 우상단 저침습 **설정/숨기기/종료** 버튼, 시작 시 자동 권한 요청(거부 시 ETW 비활성 실행), 작업 스케줄러 기반 무 UAC 자동 실행.
 
 ### 다운로드
 [Releases](https://github.com/Mikkami81/SubScreenMonitor/releases) 에서 다운로드할 수 있습니다:
@@ -126,7 +126,7 @@ Moniteur de performances matérielles minimaliste et ultra-léger conçu pour le
   - **Détection de jeu intelligente** : Ignore les mascottes de bureau (`WS_EX_LAYERED`), widgets (`WS_EX_TOOLWINDOW`), petites fenêtres (< 60 % de l'écran) et applications bureautiques avant de vérifier le rendu 3D actif.
 - **6 langues** : Bascule en temps réel entre **简体中文 / English / 日本語 / 한국어 / Français / Deutsch**.
 - **Thèmes et fonds d'écran** : 5 thèmes intégrés, 14 couleurs personnalisables, **import/export JSON**, images PNG/JPG/WebP, vidéos MP4/WebM et animations SVG avec pause automatique en jeu.
-- **Ergonomie multi-écrans** : PerMonitorV2 DPI, mode **sans bordure maximisé (barre des tâches visible)** ou **plein écran**, bascule barre des tâches/`Alt+Tab`, verrouillage du focus, boutons discrets masquer/fermer et démarrage automatique sans UAC.
+- **Ergonomie multi-écrans** : PerMonitorV2 DPI, mode **sans bordure maximisé (barre des tâches visible)** ou **plein écran**, **épinglage à l'arrière-plan**, masqué de la barre des tâches/`Alt+Tab` par défaut, verrouillage du focus, boutons discrets **paramètres/masquer/fermer**, élévation auto au lancement (ETW désactivé si refus) et démarrage automatique sans UAC.
 
 ### Téléchargement
 Disponible dans [Releases](https://github.com/Mikkami81/SubScreenMonitor/releases) :
@@ -149,7 +149,7 @@ Ein ultraleichter, minimalistischer Hardware-Monitor für Zweitbildschirme unter
   - **Intelligente Spielerkennung**: Filtert Desktop-Pets (`WS_EX_LAYERED`), Overlays (`WS_EX_TOOLWINDOW`), kleine Fenster (< 60 % Fläche) sowie Nicht-Spiele heraus und prüft anschließend aktive 3D-Auslastung.
 - **6 Sprachen**: Sofortiger Wechsel zwischen **简体中文 / English / 日本語 / 한국어 / Français / Deutsch** in Dashboard, Einstellungen und Tray-Menü.
 - **Designs & Hintergrundbilder**: 5 Vorlagen, 14 anpassbare Farben, **JSON-Import/-Export**, Bilder (PNG/JPG/WebP), Schleifenvideos (MP4/WebM) und SVG-Animationen mit automatischer Pause beim Spielen.
-- **Zweitbildschirm-Komfort**: PerMonitorV2-DPI, standardmäßig **rahmenlos maximiert (Taskleiste sichtbar)** plus optionalem **Vollbild**, Taskleisten-/`Alt+Tab`-Umschalter, Fokus-Sperre, dezente Ausblenden-/Schließen-Schaltflächen und Autostart ohne UAC-Dialog.
+- **Zweitbildschirm-Komfort**: PerMonitorV2-DPI, standardmäßig **rahmenlos maximiert (Taskleiste sichtbar)** plus optionalem **Vollbild**, **ganz hinten anheften**, standardmäßig in Taskleiste/`Alt+Tab` ausgeblendet, Fokus-Sperre, dezente **Einstellungen-/Ausblenden-/Schließen-Schaltflächen**, automatische Rechteanfrage beim Start (ohne ETW bei Ablehnung) und Autostart ohne UAC-Dialog.
 
 ### Download
 In den [Releases](https://github.com/Mikkami81/SubScreenMonitor/releases) verfügbar:

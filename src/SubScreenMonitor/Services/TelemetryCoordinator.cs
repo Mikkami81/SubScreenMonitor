@@ -12,6 +12,7 @@ public sealed class TelemetryCoordinator : IDisposable
 {
     private readonly object _configLock = new();
     private readonly object _collectorLock = new();
+    private readonly bool _forceDisableEtw;
 
     private SystemMetricsCollector? _systemCollector;
     private ForegroundGameDetector? _gameDetector;
@@ -45,14 +46,15 @@ public sealed class TelemetryCoordinator : IDisposable
     public string CpuSensorStatus => _cpuSensorStatus;
     public string FpsStatus => _fpsStatus;
 
-    public TelemetryCoordinator(AppConfig initialConfig)
+    public TelemetryCoordinator(AppConfig initialConfig, bool forceDisableEtw = false)
     {
+        _forceDisableEtw = forceDisableEtw;
         _desiredConfig = initialConfig.Clone();
         _activeIntervalMs = _desiredConfig.RefreshIntervalMs is 500 or 1000 or 2000 ? _desiredConfig.RefreshIntervalMs : 1000;
         _activePaused = _desiredConfig.Paused;
         _activeGpuIndex = _desiredConfig.SelectedGpuIndex;
         _activeCpuSensorMode = _desiredConfig.CpuSensorMode;
-        _activeEnableEtwFps = _desiredConfig.EnableEtwFps;
+        _activeEnableEtwFps = !_forceDisableEtw && _desiredConfig.EnableEtwFps;
     }
 
     /// <summary>无阻塞更新目标配置：仅记录意图，由后台循环线程异步完成驱动/提供器热切换。</summary>
@@ -89,7 +91,7 @@ public sealed class TelemetryCoordinator : IDisposable
             _activePaused = cfg.Paused;
             _activeGpuIndex = cfg.SelectedGpuIndex;
             _activeCpuSensorMode = cfg.CpuSensorMode;
-            _activeEnableEtwFps = cfg.EnableEtwFps;
+            _activeEnableEtwFps = !_forceDisableEtw && cfg.EnableEtwFps;
 
             try { _primaryRefreshRateHz = DisplayService.GetPrimaryRefreshRate(); } catch { _primaryRefreshRateHz = 60; }
             _lastDisplayRateRefreshUtc = DateTime.UtcNow;
@@ -182,9 +184,10 @@ public sealed class TelemetryCoordinator : IDisposable
                 try { old?.Dispose(); } catch { }
             }
 
-            if (cfg.EnableEtwFps != _activeEnableEtwFps)
+            var targetEnableEtw = !_forceDisableEtw && cfg.EnableEtwFps;
+            if (targetEnableEtw != _activeEnableEtwFps)
             {
-                _activeEnableEtwFps = cfg.EnableEtwFps;
+                _activeEnableEtwFps = targetEnableEtw;
                 var old = _fpsProvider;
                 try
                 {

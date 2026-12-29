@@ -11,14 +11,17 @@ namespace SubScreenMonitor.UI;
 public sealed class DashboardForm : Form
 {
     private const int GWL_EXSTYLE = -20;
+    private const int WM_WINDOWPOSCHANGING = 0x0046;
     private const int WS_EX_NOACTIVATE = 0x08000000;
     private const int WS_EX_TOOLWINDOW = 0x00000080;
     private const int WS_EX_APPWINDOW = 0x00040000;
 
     private static readonly IntPtr HWND_TOP = new(0);
+    private static readonly IntPtr HWND_BOTTOM = new(1);
     private static readonly IntPtr HWND_TOPMOST = new(-1);
     private static readonly IntPtr HWND_NOTOPMOST = new(-2);
 
+    private const uint SWP_NOZORDER = 0x0004;
     private const uint SWP_NOACTIVATE = 0x0010;
     private const uint SWP_SHOWWINDOW = 0x0040;
     private const int SW_HIDE = 0;
@@ -44,6 +47,7 @@ public sealed class DashboardForm : Form
 
     public int TelemetryAckCount => Volatile.Read(ref _telemetryAckCount);
     public event Action<int>? TelemetryAcked;
+    public event Action? SettingsRequested;
     public event Action? HideRequested;
     public event Action? CloseRequested;
 
@@ -56,7 +60,7 @@ public sealed class DashboardForm : Form
         Icon = appIcon;
         AutoScaleMode = AutoScaleMode.None;
         FormBorderStyle = FormBorderStyle.None;
-        ShowInTaskbar = true;
+        ShowInTaskbar = _pendingConfig.ShowInTaskbar;
         StartPosition = FormStartPosition.Manual;
         BackColor = Color.FromArgb(4, 5, 7);
         DoubleBuffered = true;
@@ -97,7 +101,7 @@ public sealed class DashboardForm : Form
         {
             var cp = base.CreateParams;
             // Control..ctor() 会在派生构造函数体前访问 CreateParams，这里做空值安全保护
-            var showInTaskbar = _pendingConfig?.ShowInTaskbar ?? true;
+            var showInTaskbar = _pendingConfig?.ShowInTaskbar ?? false;
             var preventFocus = _pendingConfig?.PreventFocus ?? false;
 
             if (showInTaskbar)
@@ -216,6 +220,9 @@ public sealed class DashboardForm : Form
             {
                 switch (actionProp.GetString())
                 {
+                    case "settings":
+                        SettingsRequested?.Invoke();
+                        break;
                     case "hide":
                         HideRequested?.Invoke();
                         break;
@@ -329,9 +336,15 @@ public sealed class DashboardForm : Form
             }
 
             var (x, y, w, h) = GetTargetBounds(target, _pendingConfig.DisplayMode);
-            var zOrder = _pendingConfig.AlwaysOnTop ? HWND_TOPMOST : HWND_NOTOPMOST;
+            var zOrder = GetDesiredZOrder();
 
-            // 跨不同缩放比例显示器移动时，先触发目标屏 DPI 切换，再锁定最终物理像素边界
+            // 若从置顶切换为贴底，先解除 TOPMOST 再压到窗口堆叠最底层
+            if (_pendingConfig.WindowLayer == "bottom")
+            {
+                SetWindowPos(Handle, HWND_NOTOPMOST, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            }
+
+            // 跨不同缩放比例显示器移动时，先触发目标屏 DPI 切换，再锁定最终物理像素边界与层级
             SetWindowPos(Handle, zOrder, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
             SetWindowPos(Handle, zOrder, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
         }
@@ -339,6 +352,29 @@ public sealed class DashboardForm : Form
         {
             _applyingDisplay = false;
         }
+    }
+
+    private IntPtr GetDesiredZOrder() => _pendingConfig.WindowLayer switch
+    {
+        "topmost" => HWND_TOPMOST,
+        "bottom" => HWND_BOTTOM,
+        _ => HWND_NOTOPMOST
+    };
+
+    protected override void WndProc(ref Message m)
+    {
+        // 常驻副屏底层模式：拦截任何试图把窗口提到上层的 Z 序变更，确保其他窗口始终可叠在上方且监视器不隐藏
+        if (m.Msg == WM_WINDOWPOSCHANGING &&
+            !_applyingDisplay &&
+            string.Equals(_pendingConfig?.WindowLayer, "bottom", StringComparison.OrdinalIgnoreCase))
+        {
+            var wp = Marshal.PtrToStructure<WINDOWPOS>(m.LParam);
+            wp.hwndInsertAfter = HWND_BOTTOM;
+            wp.flags &= ~SWP_NOZORDER;
+            Marshal.StructureToPtr(wp, m.LParam, false);
+        }
+
+        base.WndProc(ref m);
     }
 
     /// <summary>彻底隐藏到系统托盘，并暂停前端推流以节省资源。</summary>
@@ -382,8 +418,12 @@ public sealed class DashboardForm : Form
         if (target is not null)
         {
             var (x, y, w, h) = GetTargetBounds(target, _pendingConfig.DisplayMode);
-            var zOrder = _pendingConfig.AlwaysOnTop ? HWND_TOPMOST : HWND_TOP;
-            SetWindowPos(Handle, zOrder, x, y, w, h, SWP_SHOWWINDOW | (_pendingConfig.PreventFocus ? SWP_NOACTIVATE : 0u));
+            var isBottom = string.Equals(_pendingConfig.WindowLayer, "bottom", StringComparison.OrdinalIgnoreCase);
+            var zOrder = isBottom
+                ? HWND_BOTTOM
+                : (_pendingConfig.WindowLayer == "topmost" ? HWND_TOPMOST : HWND_TOP);
+            var flags = SWP_SHOWWINDOW | ((_pendingConfig.PreventFocus || isBottom) ? SWP_NOACTIVATE : 0u);
+            SetWindowPos(Handle, zOrder, x, y, w, h, flags);
         }
 
         if (wasHidden && _lastSnapshot is not null)
@@ -391,7 +431,8 @@ public sealed class DashboardForm : Form
             PushSnapshotInternal(_lastSnapshot);
         }
 
-        if (!_pendingConfig.PreventFocus)
+        if (!_pendingConfig.PreventFocus &&
+            !string.Equals(_pendingConfig.WindowLayer, "bottom", StringComparison.OrdinalIgnoreCase))
         {
             Activate();
         }
@@ -490,6 +531,18 @@ public sealed class DashboardForm : Form
         {
             OnDisplayOrPowerChanged(sender, EventArgs.Empty);
         }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WINDOWPOS
+    {
+        public IntPtr hwnd;
+        public IntPtr hwndInsertAfter;
+        public int x;
+        public int y;
+        public int cx;
+        public int cy;
+        public uint flags;
     }
 
     [DllImport("user32.dll", SetLastError = true)]

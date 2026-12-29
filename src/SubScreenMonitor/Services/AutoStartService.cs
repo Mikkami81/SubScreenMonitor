@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Security;
 using System.Security.Principal;
@@ -19,6 +20,7 @@ public sealed record AutoStartStatus(
 public static class AutoStartService
 {
     public const string TaskName = "SubScreenMonitor";
+    private const int ERROR_CANCELLED = 1223;
 
     public static AutoStartStatus GetStatus()
     {
@@ -58,16 +60,14 @@ public static class AutoStartService
 
     public static (bool Ok, string Message) Enable(bool runElevated)
     {
-        if (runElevated && !ElevationHelper.IsAdministrator())
-        {
-            return (false, "开启高权限免 UAC 自启需要先以管理员身份运行本程序。");
-        }
-
         var exePath = Environment.ProcessPath;
         if (string.IsNullOrWhiteSpace(exePath) || !File.Exists(exePath))
         {
             return (false, "无法定位当前可执行文件路径。");
         }
+
+        var existing = GetStatus();
+        var needsElevation = !ElevationHelper.IsAdministrator() && (runElevated || existing.RunElevated);
 
         var tempXml = Path.Combine(Path.GetTempPath(), $"SubScreenMonitor_task_{Guid.NewGuid():N}.xml");
         try
@@ -76,7 +76,16 @@ public static class AutoStartService
             var xml = BuildTaskXml(exePath, runElevated, userId);
             File.WriteAllText(tempXml, xml, new UnicodeEncoding(bigEndian: false, byteOrderMark: true));
 
-            var (exitCode, _, stderr) = RunSchtasks($"/Create /TN \"{TaskName}\" /XML \"{tempXml}\" /F");
+            var args = $"/Create /TN \"{TaskName}\" /XML \"{tempXml}\" /F";
+            var (exitCode, stderr, cancelled) = needsElevation
+                ? RunSchtasksElevated(args)
+                : RunSchtasksWithElevationFallback(args);
+
+            if (cancelled)
+            {
+                return (false, "已取消管理员授权，未更改开机自启任务。");
+            }
+
             if (exitCode == 0)
             {
                 return (true, runElevated
@@ -108,7 +117,17 @@ public static class AutoStartService
                 return (true, "开机自启已关闭。");
             }
 
-            var (exitCode, _, stderr) = RunSchtasks($"/Delete /TN \"{TaskName}\" /F");
+            var args = $"/Delete /TN \"{TaskName}\" /F";
+            var needsElevation = !ElevationHelper.IsAdministrator() && status.RunElevated;
+            var (exitCode, stderr, cancelled) = needsElevation
+                ? RunSchtasksElevated(args)
+                : RunSchtasksWithElevationFallback(args);
+
+            if (cancelled)
+            {
+                return (false, "已取消管理员授权，无法移除高权限开机自启任务。");
+            }
+
             if (exitCode == 0)
             {
                 return (true, "已移除开机自启计划任务。");
@@ -210,5 +229,47 @@ public static class AutoStartService
         var stderr = proc.StandardError.ReadToEnd();
         proc.WaitForExit(5000);
         return (proc.ExitCode, stdout, stderr);
+    }
+
+    private static (int ExitCode, string Stderr, bool Cancelled) RunSchtasksWithElevationFallback(string arguments)
+    {
+        var (exitCode, _, stderr) = RunSchtasks(arguments);
+        if (exitCode == 0 || ElevationHelper.IsAdministrator())
+        {
+            return (exitCode, stderr, false);
+        }
+
+        // 普通权限执行被拒绝时，自动拉起一次 UAC 提权执行 schtasks.exe
+        return RunSchtasksElevated(arguments);
+    }
+
+    private static (int ExitCode, string Stderr, bool Cancelled) RunSchtasksElevated(string arguments)
+    {
+        try
+        {
+            var psi = new ProcessStartInfo("schtasks.exe", arguments)
+            {
+                UseShellExecute = true,
+                Verb = "runas",
+                WindowStyle = ProcessWindowStyle.Hidden
+            };
+
+            using var proc = Process.Start(psi);
+            if (proc is null)
+            {
+                return (-1, "无法以管理员身份启动 schtasks.exe", false);
+            }
+
+            proc.WaitForExit(10000);
+            return (proc.ExitCode, string.Empty, false);
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == ERROR_CANCELLED)
+        {
+            return (-1, string.Empty, true);
+        }
+        catch (Exception ex)
+        {
+            return (-1, ex.Message, false);
+        }
     }
 }

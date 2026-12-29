@@ -13,16 +13,17 @@ public sealed class TrayApplicationContext : ApplicationContext
     private readonly Icon _trayIcon;
     private SettingsForm? _settingsForm;
 
-    public TrayApplicationContext(ConfigService configService, bool guiSmokeTest = false)
+    public TrayApplicationContext(ConfigService configService, bool guiSmokeTest = false, bool forceDisableEtw = false)
     {
         _configService = configService;
         var initialConfig = _configService.Current;
 
         _trayIcon = CreateTrayIcon();
         _dashboardForm = new DashboardForm(_configService, _trayIcon);
+        _dashboardForm.SettingsRequested += OpenSettings;
         _dashboardForm.HideRequested += () => _dashboardForm.HideToTray();
         _dashboardForm.CloseRequested += ExitThread;
-        _coordinator = new TelemetryCoordinator(initialConfig);
+        _coordinator = new TelemetryCoordinator(initialConfig, forceDisableEtw);
         _coordinator.ApplySettings(initialConfig);
         _coordinator.SnapshotReady += snapshot => _dashboardForm.PushSnapshot(snapshot);
 
@@ -137,10 +138,28 @@ public sealed class TrayApplicationContext : ApplicationContext
         }
         menu.Items.Add(intervalMenu);
 
-        // 置顶开关
-        var topMostItem = new ToolStripMenuItem(tr.AlwaysOnTop) { Checked = cfg.AlwaysOnTop };
-        topMostItem.Click += (_, _) => UpdateConfig(c => c.AlwaysOnTop = !c.AlwaysOnTop);
-        menu.Items.Add(topMostItem);
+        // 窗口堆叠层级
+        var layerMenu = new ToolStripMenuItem(tr.WindowLayer);
+        foreach (var (code, label) in new[]
+        {
+            ("normal", tr.LayerNormal),
+            ("bottom", tr.LayerBottom),
+            ("topmost", tr.LayerTopmost)
+        })
+        {
+            var layerCode = code;
+            var item = new ToolStripMenuItem(label)
+            {
+                Checked = string.Equals(cfg.WindowLayer, layerCode, StringComparison.OrdinalIgnoreCase)
+            };
+            item.Click += (_, _) => UpdateConfig(c =>
+            {
+                c.WindowLayer = layerCode;
+                c.AlwaysOnTop = layerCode == "topmost";
+            });
+            layerMenu.DropDownItems.Add(item);
+        }
+        menu.Items.Add(layerMenu);
 
         // 暂停/恢复
         var pauseItem = new ToolStripMenuItem(cfg.Paused ? tr.ResumeRefresh : tr.PauseRefresh);
@@ -189,7 +208,7 @@ public sealed class TrayApplicationContext : ApplicationContext
 
     private void RestartAsAdministrator()
     {
-        if (Program.TryRestartElevated())
+        if (Program.TryRestartElevated("--no-elevate"))
         {
             ExitThread();
         }

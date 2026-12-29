@@ -55,9 +55,23 @@ internal static class Program
             };
 
             var configService = new ConfigService();
-            configService.Load();
+            var config = configService.Load();
 
-            using var context = new TrayApplicationContext(configService);
+            // 启动时自动请求提权；传 --no-elevate 防止任何情况下无限重启循环
+            var noElevate = args.Any(a => string.Equals(a, "--no-elevate", StringComparison.OrdinalIgnoreCase));
+            var forceDisableEtw = false;
+            if (!noElevate && config.AutoElevateOnStart && !ElevationHelper.IsAdministrator())
+            {
+                if (TryRestartElevated("--no-elevate"))
+                {
+                    return 0;
+                }
+
+                // 用户拒绝/取消 UAC 提权时，降级普通模式继续运行并本次停用 ETW
+                forceDisableEtw = true;
+            }
+
+            using var context = new TrayApplicationContext(configService, guiSmokeTest: false, forceDisableEtw: forceDisableEtw);
             Application.Run(context);
             return 0;
         }
@@ -91,7 +105,7 @@ internal static class Program
     }
 
     /// <summary>尝试通过 UAC 以管理员身份重启当前程序；用户取消则返回 false。</summary>
-    public static bool TryRestartElevated()
+    public static bool TryRestartElevated(string? extraArgs = null)
     {
         try
         {
@@ -101,7 +115,8 @@ internal static class Program
             var psi = new ProcessStartInfo(exePath)
             {
                 UseShellExecute = true,
-                Verb = "runas"
+                Verb = "runas",
+                Arguments = extraArgs ?? string.Empty
             };
             Process.Start(psi);
             return true;

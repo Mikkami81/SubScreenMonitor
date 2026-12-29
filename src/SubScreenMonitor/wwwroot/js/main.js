@@ -18,6 +18,7 @@ const el = {
   netUp: document.getElementById("net-up"),
   netDown: document.getElementById("net-down"),
   netAdapter: document.getElementById("net-adapter"),
+  btnWinSettings: document.getElementById("btn-win-settings"),
   btnWinHide: document.getElementById("btn-win-hide"),
   btnWinClose: document.getElementById("btn-win-close"),
 
@@ -190,6 +191,7 @@ function applyStaticLabels() {
   const L = tr();
   document.documentElement.lang = getLang(currentConfig.language);
   document.title = L.pageTitleDashboard;
+  if (el.btnWinSettings) el.btnWinSettings.title = L.openSettingsBtn;
   el.btnWinHide.title = L.hideToTray;
   el.btnWinClose.title = L.closeMonitor;
   el.cpuUsageLabel.textContent = L.cpuUsageLabel;
@@ -480,6 +482,10 @@ if (window.chrome?.webview) {
 
   window.chrome.webview.postMessage({ type: "ready" });
 }
+
+el.btnWinSettings?.addEventListener("click", () => {
+  window.chrome?.webview?.postMessage({ type: "windowAction", action: "settings" });
+});
 
 el.btnWinHide?.addEventListener("click", () => {
   window.chrome?.webview?.postMessage({ type: "windowAction", action: "hide" });

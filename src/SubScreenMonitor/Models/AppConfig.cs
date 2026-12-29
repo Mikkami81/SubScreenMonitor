@@ -9,14 +9,20 @@ public sealed class AppConfig
 
     public string? TargetDisplayId { get; set; }
     public int RefreshIntervalMs { get; set; } = 1000;
+    /// <summary>窗口层级: normal（普通）| bottom（常驻副屏底层）| topmost（始终置顶）</summary>
+    public string WindowLayer { get; set; } = "normal";
+
     public bool AlwaysOnTop { get; set; } = false;
     public bool Paused { get; set; } = false;
 
     /// <summary>显示模式: maximized（无边框工作区最大化，保留任务栏）| fullscreen（真全屏覆盖任务栏）</summary>
     public string DisplayMode { get; set; } = "maximized";
 
-    /// <summary>是否在任务栏和 Alt+Tab 列表中显示副屏监视器窗口。</summary>
-    public bool ShowInTaskbar { get; set; } = true;
+    /// <summary>是否在任务栏和 Alt+Tab 列表中显示副屏监视器窗口（默认关闭，保持任务栏干净）。</summary>
+    public bool ShowInTaskbar { get; set; } = false;
+
+    /// <summary>启动时是否自动请求管理员权限（若拒绝提权则降级普通模式运行并关闭 ETW）。</summary>
+    public bool AutoElevateOnStart { get; set; } = true;
 
     /// <summary>防误触锁定：开启后禁止点击副屏窗口获取焦点（WS_EX_NOACTIVATE）。</summary>
     public bool PreventFocus { get; set; } = false;
@@ -54,10 +60,12 @@ public sealed class AppConfig
             Language = Language,
             TargetDisplayId = TargetDisplayId,
             RefreshIntervalMs = RefreshIntervalMs,
+            WindowLayer = WindowLayer,
             AlwaysOnTop = AlwaysOnTop,
             Paused = Paused,
             DisplayMode = DisplayMode,
             ShowInTaskbar = ShowInTaskbar,
+            AutoElevateOnStart = AutoElevateOnStart,
             PreventFocus = PreventFocus,
             CpuMaxFreqMhz = CpuMaxFreqMhz,
             GpuMaxFreqMhz = GpuMaxFreqMhz,
@@ -88,6 +96,18 @@ public sealed class AppConfig
         {
             DisplayMode = "maximized";
         }
+
+        if (WindowLayer is not ("normal" or "bottom" or "topmost"))
+        {
+            WindowLayer = AlwaysOnTop ? "topmost" : "normal";
+        }
+        else if (AlwaysOnTop && WindowLayer == "normal")
+        {
+            // 兼容旧配置：仅当旧配置开启了 AlwaysOnTop 且未显式设置 WindowLayer 时自动升级
+            WindowLayer = "topmost";
+        }
+
+        AlwaysOnTop = WindowLayer == "topmost";
 
         if (CpuMaxFreqMhz is <= 0) CpuMaxFreqMhz = null;
         if (GpuMaxFreqMhz is <= 0) GpuMaxFreqMhz = null;
