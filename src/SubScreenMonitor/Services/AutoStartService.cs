@@ -80,8 +80,8 @@ public static class AutoStartService
             if (exitCode == 0)
             {
                 return (true, runElevated
-                    ? "已开启高权限免 UAC 开机自启（登录 5 秒后静默启动）。"
-                    : "已开启普通权限开机自启（登录 5 秒后静默启动）。");
+                    ? "已开启高权限免 UAC 开机自启（登录 15 秒后静默启动）。"
+                    : "已开启普通权限开机自启（登录 15 秒后静默启动）。");
             }
 
             return (false, string.IsNullOrWhiteSpace(stderr)
@@ -141,7 +141,7 @@ public static class AutoStartService
               <Triggers>
                 <LogonTrigger>
                   <Enabled>true</Enabled>
-                  <Delay>PT5S</Delay>
+                  <Delay>PT15S</Delay>
                   <UserId>{escapedUser}</UserId>
                 </LogonTrigger>
               </Triggers>

@@ -163,6 +163,13 @@ public sealed class SettingsForm : Form
                             if (engineChanged)
                             {
                                 PushRuntimeStatus();
+                                _ = Task.Delay(500).ContinueWith(_ =>
+                                {
+                                    if (!IsDisposed && IsHandleCreated)
+                                    {
+                                        try { BeginInvoke(PushRuntimeStatus); } catch { }
+                                    }
+                                });
                             }
                         }
                     }

@@ -2,88 +2,66 @@ using SubScreenMonitor.Models;
 
 namespace SubScreenMonitor.Services;
 
+/// <summary>
+/// 后台遥测调度器：
+/// - 构造函数零阻塞（不碰 PDH / NVML / PawnIO / ETW），彻底杜绝开机自启卡死 UI 线程；
+/// - 所有硬件提供器的初始化、热切换与释放均在后台线程完成；
+/// - 状态属性采用 volatile 无锁读取，UI 线程读取状态或修改配置零等待。
+/// </summary>
 public sealed class TelemetryCoordinator : IDisposable
 {
-    private readonly SystemMetricsCollector _systemCollector;
-    private readonly ForegroundGameDetector _gameDetector;
-    private readonly object _providerLock = new();
+    private readonly object _configLock = new();
+    private readonly object _collectorLock = new();
 
-    private IGpuCollector _gpuCollector;
-    private ICpuSensorProvider _cpuSensorProvider;
-    private IFpsProvider _fpsProvider;
+    private SystemMetricsCollector? _systemCollector;
+    private ForegroundGameDetector? _gameDetector;
+    private IGpuCollector? _gpuCollector;
+    private ICpuSensorProvider? _cpuSensorProvider;
+    private IFpsProvider? _fpsProvider;
+
+    private AppConfig _desiredConfig;
+    private volatile bool _settingsDirty;
+    private bool _initialized;
+
+    private int _activeIntervalMs = 1000;
+    private bool _activePaused;
+    private int? _activeGpuIndex;
+    private string _activeCpuSensorMode = "none";
+    private bool _activeEnableEtwFps = true;
+
+    private volatile string _cpuSensorStatus = "initializing";
+    private volatile string _fpsStatus = "initializing";
+    private CpuSensorReading _lastCpuSensorReading = new(null, null, null, "disabled");
+    private DateTime _lastSlowSampleUtc = DateTime.MinValue;
+    private int _primaryRefreshRateHz = 60;
+    private DateTime _lastDisplayRateRefreshUtc = DateTime.MinValue;
+    private DateTime _lastErrorLogUtc = DateTime.MinValue;
 
     private CancellationTokenSource? _cts;
     private Task? _loopTask;
-    private int _intervalMs = 1000;
-    private bool _paused;
-    private int? _selectedGpuIndex;
-    private string _cpuSensorMode;
-    private bool _enableEtwFps;
-    private CpuSensorReading _lastCpuSensorReading = new(null, null, null, "disabled");
-    private DateTime _lastSlowSampleUtc = DateTime.MinValue;
-    private int _primaryRefreshRateHz = DisplayService.GetPrimaryRefreshRate();
-    private DateTime _lastDisplayRateRefreshUtc = DateTime.UtcNow;
-    private DateTime _lastErrorLogUtc = DateTime.MinValue;
 
     public event Action<TelemetrySnapshot>? SnapshotReady;
 
-    public string CpuSensorStatus => _lastCpuSensorReading.Status;
-    public string FpsStatus
-    {
-        get
-        {
-            lock (_providerLock)
-            {
-                return _fpsProvider.Status;
-            }
-        }
-    }
+    public string CpuSensorStatus => _cpuSensorStatus;
+    public string FpsStatus => _fpsStatus;
 
     public TelemetryCoordinator(AppConfig initialConfig)
     {
-        _selectedGpuIndex = initialConfig.SelectedGpuIndex;
-        _cpuSensorMode = initialConfig.CpuSensorMode;
-        _enableEtwFps = initialConfig.EnableEtwFps;
-
-        _systemCollector = new SystemMetricsCollector();
-        _gameDetector = new ForegroundGameDetector();
-        _gpuCollector = GpuCollectorFactory.Create(_selectedGpuIndex);
-        _cpuSensorProvider = CpuSensorProviderFactory.Create(_cpuSensorMode);
-        _fpsProvider = _enableEtwFps ? new EtwFpsProvider() : new DisabledFpsProvider();
+        _desiredConfig = initialConfig.Clone();
+        _activeIntervalMs = _desiredConfig.RefreshIntervalMs is 500 or 1000 or 2000 ? _desiredConfig.RefreshIntervalMs : 1000;
+        _activePaused = _desiredConfig.Paused;
+        _activeGpuIndex = _desiredConfig.SelectedGpuIndex;
+        _activeCpuSensorMode = _desiredConfig.CpuSensorMode;
+        _activeEnableEtwFps = _desiredConfig.EnableEtwFps;
     }
 
+    /// <summary>无阻塞更新目标配置：仅记录意图，由后台循环线程异步完成驱动/提供器热切换。</summary>
     public void ApplySettings(AppConfig config)
     {
-        _intervalMs = config.RefreshIntervalMs is 500 or 1000 or 2000 ? config.RefreshIntervalMs : 1000;
-        _paused = config.Paused;
-
-        lock (_providerLock)
+        lock (_configLock)
         {
-            if (config.SelectedGpuIndex != _selectedGpuIndex)
-            {
-                _selectedGpuIndex = config.SelectedGpuIndex;
-                var old = _gpuCollector;
-                _gpuCollector = GpuCollectorFactory.Create(_selectedGpuIndex);
-                old.Dispose();
-            }
-
-            if (!string.Equals(config.CpuSensorMode, _cpuSensorMode, StringComparison.OrdinalIgnoreCase))
-            {
-                _cpuSensorMode = config.CpuSensorMode;
-                var old = _cpuSensorProvider;
-                _cpuSensorProvider = CpuSensorProviderFactory.Create(_cpuSensorMode);
-                _lastCpuSensorReading = _cpuSensorProvider.Read();
-                _lastSlowSampleUtc = DateTime.UtcNow;
-                old.Dispose();
-            }
-
-            if (config.EnableEtwFps != _enableEtwFps)
-            {
-                _enableEtwFps = config.EnableEtwFps;
-                var old = _fpsProvider;
-                _fpsProvider = _enableEtwFps ? new EtwFpsProvider() : new DisabledFpsProvider();
-                old.Dispose();
-            }
+            _desiredConfig = config.Clone();
+            _settingsDirty = true;
         }
     }
 
@@ -94,8 +72,141 @@ public sealed class TelemetryCoordinator : IDisposable
         _loopTask = Task.Run(() => RunLoopAsync(_cts.Token));
     }
 
+    private void EnsureInitialized()
+    {
+        lock (_collectorLock)
+        {
+            if (_initialized) return;
+
+            AppConfig cfg;
+            lock (_configLock)
+            {
+                cfg = _desiredConfig.Clone();
+                _settingsDirty = false;
+            }
+
+            _activeIntervalMs = cfg.RefreshIntervalMs is 500 or 1000 or 2000 ? cfg.RefreshIntervalMs : 1000;
+            _activePaused = cfg.Paused;
+            _activeGpuIndex = cfg.SelectedGpuIndex;
+            _activeCpuSensorMode = cfg.CpuSensorMode;
+            _activeEnableEtwFps = cfg.EnableEtwFps;
+
+            try { _primaryRefreshRateHz = DisplayService.GetPrimaryRefreshRate(); } catch { _primaryRefreshRateHz = 60; }
+            _lastDisplayRateRefreshUtc = DateTime.UtcNow;
+
+            try { _systemCollector = new SystemMetricsCollector(); }
+            catch (Exception ex) { Program.LogCrash("InitSystemMetrics", ex); }
+
+            try { _gameDetector = new ForegroundGameDetector(); }
+            catch (Exception ex) { Program.LogCrash("InitGameDetector", ex); }
+
+            try { _gpuCollector = GpuCollectorFactory.Create(_activeGpuIndex); }
+            catch (Exception ex) { Program.LogCrash("InitGpuCollector", ex); }
+
+            try
+            {
+                _cpuSensorProvider = CpuSensorProviderFactory.Create(_activeCpuSensorMode);
+                _lastCpuSensorReading = _cpuSensorProvider.Read();
+                _cpuSensorStatus = _lastCpuSensorReading.Status;
+            }
+            catch (Exception ex)
+            {
+                Program.LogCrash("InitCpuSensor", ex);
+                _cpuSensorProvider = new NullCpuSensorProvider();
+                _lastCpuSensorReading = new(null, null, null, "unavailable");
+                _cpuSensorStatus = "unavailable";
+            }
+
+            try
+            {
+                _fpsProvider = _activeEnableEtwFps ? new EtwFpsProvider() : new DisabledFpsProvider();
+                _fpsStatus = _fpsProvider.Status;
+            }
+            catch (Exception ex)
+            {
+                Program.LogCrash("InitFpsProvider", ex);
+                _fpsProvider = new DisabledFpsProvider();
+                _fpsStatus = "error";
+            }
+
+            _initialized = true;
+        }
+    }
+
+    private void ApplyPendingSettingsIfNeeded()
+    {
+        if (!_settingsDirty) return;
+
+        AppConfig cfg;
+        lock (_configLock)
+        {
+            if (!_settingsDirty) return;
+            cfg = _desiredConfig.Clone();
+            _settingsDirty = false;
+        }
+
+        _activeIntervalMs = cfg.RefreshIntervalMs is 500 or 1000 or 2000 ? cfg.RefreshIntervalMs : 1000;
+        _activePaused = cfg.Paused;
+
+        lock (_collectorLock)
+        {
+            if (!_initialized) return;
+
+            if (cfg.SelectedGpuIndex != _activeGpuIndex)
+            {
+                _activeGpuIndex = cfg.SelectedGpuIndex;
+                var old = _gpuCollector;
+                try { _gpuCollector = GpuCollectorFactory.Create(_activeGpuIndex); }
+                catch (Exception ex) { Program.LogCrash("SwitchGpuCollector", ex); }
+                try { old?.Dispose(); } catch { }
+            }
+
+            if (!string.Equals(cfg.CpuSensorMode, _activeCpuSensorMode, StringComparison.OrdinalIgnoreCase))
+            {
+                _activeCpuSensorMode = cfg.CpuSensorMode;
+                var old = _cpuSensorProvider;
+                try
+                {
+                    _cpuSensorProvider = CpuSensorProviderFactory.Create(_activeCpuSensorMode);
+                    _lastCpuSensorReading = _cpuSensorProvider.Read();
+                    _cpuSensorStatus = _lastCpuSensorReading.Status;
+                    _lastSlowSampleUtc = DateTime.UtcNow;
+                }
+                catch (Exception ex)
+                {
+                    Program.LogCrash("SwitchCpuSensor", ex);
+                    _cpuSensorProvider = new NullCpuSensorProvider();
+                    _lastCpuSensorReading = new(null, null, null, "unavailable");
+                    _cpuSensorStatus = "unavailable";
+                }
+                try { old?.Dispose(); } catch { }
+            }
+
+            if (cfg.EnableEtwFps != _activeEnableEtwFps)
+            {
+                _activeEnableEtwFps = cfg.EnableEtwFps;
+                var old = _fpsProvider;
+                try
+                {
+                    _fpsProvider = _activeEnableEtwFps ? new EtwFpsProvider() : new DisabledFpsProvider();
+                    _fpsStatus = _fpsProvider.Status;
+                }
+                catch (Exception ex)
+                {
+                    Program.LogCrash("SwitchFpsProvider", ex);
+                    _fpsProvider = new DisabledFpsProvider();
+                    _fpsStatus = "error";
+                }
+                try { old?.Dispose(); } catch { }
+            }
+        }
+    }
+
     public TelemetrySnapshot SampleOnce(bool forceSlow = false)
     {
+        EnsureInitialized();
+        ApplyPendingSettingsIfNeeded();
+
         var now = DateTime.UtcNow;
         var includeSlow = forceSlow || (now - _lastSlowSampleUtc).TotalSeconds >= 2.0;
         if (includeSlow)
@@ -106,30 +217,56 @@ public sealed class TelemetryCoordinator : IDisposable
         if ((now - _lastDisplayRateRefreshUtc).TotalSeconds >= 15.0)
         {
             _lastDisplayRateRefreshUtc = now;
-            _primaryRefreshRateHz = DisplayService.GetPrimaryRefreshRate();
+            try { _primaryRefreshRateHz = DisplayService.GetPrimaryRefreshRate(); } catch { }
         }
 
-        var foreground = _gameDetector.Detect();
-        var cpu = _systemCollector.CollectCpu();
-
+        ForegroundAppInfo foreground;
+        CpuTelemetry cpu;
         GpuTelemetry gpu;
         FpsTelemetry fps;
-        lock (_providerLock)
+        MemoryTelemetry memory;
+        List<DiskTelemetry> disks;
+        NetworkTelemetry network;
+
+        lock (_collectorLock)
         {
-            if (includeSlow)
+            foreground = _gameDetector?.Detect() ?? new ForegroundAppInfo();
+            cpu = _systemCollector?.CollectCpu() ?? new CpuTelemetry();
+
+            if (includeSlow && _cpuSensorProvider is not null)
             {
                 _lastCpuSensorReading = _cpuSensorProvider.Read();
+                _cpuSensorStatus = _lastCpuSensorReading.Status;
             }
 
-            gpu = _gpuCollector.Collect(includeSlow);
-            fps = _fpsProvider.Sample(foreground);
+            gpu = _gpuCollector?.Collect(includeSlow) ?? new GpuTelemetry();
+            fps = _fpsProvider?.Sample(foreground) ?? new FpsTelemetry { Status = "disabled" };
+            _fpsStatus = _fpsProvider?.Status ?? "disabled";
+
+            memory = _systemCollector?.CollectMemory(includeSlow) ?? new MemoryTelemetry();
+            disks = _systemCollector?.CollectDisks() ?? new List<DiskTelemetry>();
+            network = _systemCollector?.CollectNetwork() ?? new NetworkTelemetry();
+
+            var etwActive = fps.Status == "active" && fps.IsTracking;
+            if (_gameDetector is not null &&
+                foreground.IsPrimaryGameCandidate &&
+                foreground.IsPrimaryFullscreen &&
+                !foreground.IsD3dExclusiveFullscreen &&
+                !etwActive)
+            {
+                foreground.HasActive3dEngine = _gameDetector.CheckProcess3dEngineActive(foreground.ProcessId);
+            }
+
+            foreground.IsGameActive = foreground.IsPrimaryGameCandidate &&
+                                      (foreground.IsD3dExclusiveFullscreen ||
+                                       etwActive ||
+                                       (foreground.IsPrimaryFullscreen && foreground.HasActive3dEngine));
         }
 
         cpu.TempC = _lastCpuSensorReading.TempC;
         cpu.PowerWatts = _lastCpuSensorReading.PowerWatts;
         cpu.SensorStatus = _lastCpuSensorReading.Status;
 
-        // 开启 LHM / HWiNFO 且成功读取到硬件真实核心时钟时，优先覆盖 PDH 计算值
         if (_lastCpuSensorReading.ClockMhz is > 100)
         {
             cpu.ClockMhz = _lastCpuSensorReading.ClockMhz.Value;
@@ -139,29 +276,14 @@ public sealed class TelemetryCoordinator : IDisposable
             }
         }
 
-        // 多信号融合判定：主屏候选 + (D3D 独占全屏 || 前台 ETW 出帧 || 全屏活跃 3D 引擎)
-        var etwActive = fps.Status == "active" && fps.IsTracking;
-        if (foreground.IsPrimaryGameCandidate &&
-            foreground.IsPrimaryFullscreen &&
-            !foreground.IsD3dExclusiveFullscreen &&
-            !etwActive)
-        {
-            foreground.HasActive3dEngine = _gameDetector.CheckProcess3dEngineActive(foreground.ProcessId);
-        }
-
-        foreground.IsGameActive = foreground.IsPrimaryGameCandidate &&
-                                  (foreground.IsD3dExclusiveFullscreen ||
-                                   etwActive ||
-                                   (foreground.IsPrimaryFullscreen && foreground.HasActive3dEngine));
-
         return new TelemetrySnapshot
         {
             TimestampMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
             Cpu = cpu,
             Gpu = gpu,
-            Memory = _systemCollector.CollectMemory(includeSlow),
-            Disks = _systemCollector.CollectDisks(),
-            Network = _systemCollector.CollectNetwork(),
+            Memory = memory,
+            Disks = disks,
+            Network = network,
             Foreground = foreground,
             Fps = fps,
             IsElevated = ElevationHelper.IsAdministrator(),
@@ -172,23 +294,37 @@ public sealed class TelemetryCoordinator : IDisposable
 
     private async Task RunLoopAsync(CancellationToken ct)
     {
-        await Task.Delay(150, ct).ConfigureAwait(false);
-        EmitSafe(forceSlow: true);
-
-        while (!ct.IsCancellationRequested)
+        try
         {
-            var delay = _paused ? 500 : _intervalMs;
-            try
-            {
-                await Task.Delay(delay, ct).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                break;
-            }
+            EnsureInitialized();
+            await Task.Delay(150, ct).ConfigureAwait(false);
+            EmitSafe(forceSlow: true);
 
-            if (_paused) continue;
-            EmitSafe(forceSlow: false);
+            while (!ct.IsCancellationRequested)
+            {
+                ApplyPendingSettingsIfNeeded();
+                var delay = _activePaused ? 500 : _activeIntervalMs;
+                try
+                {
+                    await Task.Delay(delay, ct).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+
+                ApplyPendingSettingsIfNeeded();
+                if (_activePaused) continue;
+                EmitSafe(forceSlow: false);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // 正常退出
+        }
+        catch (Exception ex)
+        {
+            Program.LogCrash("TelemetryLoopFatal", ex);
         }
     }
 
@@ -215,7 +351,7 @@ public sealed class TelemetryCoordinator : IDisposable
         try
         {
             _cts?.Cancel();
-            _loopTask?.Wait(500);
+            _loopTask?.Wait(300);
         }
         catch
         {
@@ -223,14 +359,22 @@ public sealed class TelemetryCoordinator : IDisposable
         }
 
         _cts?.Dispose();
-        _systemCollector.Dispose();
-        _gameDetector.Dispose();
 
-        lock (_providerLock)
+        // 后台非阻塞释放，防止驱动关闭缓慢拖死 UI 退出
+        if (Monitor.TryEnter(_collectorLock, 300))
         {
-            _gpuCollector.Dispose();
-            _cpuSensorProvider.Dispose();
-            _fpsProvider.Dispose();
+            try
+            {
+                try { _systemCollector?.Dispose(); } catch { }
+                try { _gameDetector?.Dispose(); } catch { }
+                try { _gpuCollector?.Dispose(); } catch { }
+                try { _cpuSensorProvider?.Dispose(); } catch { }
+                try { _fpsProvider?.Dispose(); } catch { }
+            }
+            finally
+            {
+                Monitor.Exit(_collectorLock);
+            }
         }
     }
 }

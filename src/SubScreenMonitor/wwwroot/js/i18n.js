@@ -88,7 +88,7 @@ const DICT = {
     chkPaused: "暂停监控数据刷新",
     chkAutoStart: "开机静默自启（任务计划程序）",
     chkAutoStartElevated: "高权限免 UAC 弹窗启动",
-    autoStartOff: "未开启开机自启。开启后将通过任务计划程序在登录 5 秒后静默启动。",
+    autoStartOff: "未开启开机自启。开启后将通过任务计划程序在登录 15 秒后静默启动。",
     autoStartOn: (elev, mismatch) =>
       `已开启开机自启（${elev ? "高权限免 UAC" : "普通权限"}）${mismatch ? "（注意：任务指向的是另一路径的副本）" : ""}`,
 
@@ -250,7 +250,7 @@ const DICT = {
     chkPaused: "Pause monitoring updates",
     chkAutoStart: "Launch at login (Task Scheduler)",
     chkAutoStartElevated: "Start elevated without UAC prompt",
-    autoStartOff: "Auto-start is off. Uses Task Scheduler to launch silently 5s after login.",
+    autoStartOff: "Auto-start is off. Uses Task Scheduler to launch silently 15s after login.",
     autoStartOn: (elev, mismatch) =>
       `Auto-start enabled (${elev ? "Elevated, no UAC" : "Standard"})${mismatch ? " (Note: task points to another path)" : ""}`,
 
@@ -412,7 +412,7 @@ const DICT = {
     chkPaused: "更新を一時停止",
     chkAutoStart: "ログオン時に自動起動（タスクスケジューラ）",
     chkAutoStartElevated: "UAC確認なしで管理者起動",
-    autoStartOff: "自動起動はオフです。ログオン5秒後にバックグラウンド起動します。",
+    autoStartOff: "自動起動はオフです。ログオン15秒後にバックグラウンド起動します。",
     autoStartOn: (elev, mismatch) =>
       `自動起動オン（${elev ? "管理者・UACなし" : "通常権限"}）${mismatch ? "（別パスを参照中）" : ""}`,
 
@@ -574,7 +574,7 @@ const DICT = {
     chkPaused: "모니터링 일시정지",
     chkAutoStart: "로그인 시 자동 실행 (작업 스케줄러)",
     chkAutoStartElevated: "UAC 팝업 없이 관리자 실행",
-    autoStartOff: "자동 실행 꺼짐. 로그인 5초 후 백그라운드에서 실행됩니다.",
+    autoStartOff: "자동 실행 꺼짐. 로그인 15초 후 백그라운드에서 실행됩니다.",
     autoStartOn: (elev, mismatch) =>
       `자동 실행 켜짐 (${elev ? "관리자 · UAC 없음" : "일반 권한"})${mismatch ? " (다른 경로 참조)" : ""}`,
 

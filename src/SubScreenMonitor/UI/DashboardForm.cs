@@ -126,7 +126,7 @@ public sealed class DashboardForm : Form
 
     public CoreWebView2Environment? SharedEnvironment => _sharedEnv;
 
-    private async Task InitializeAsync()
+    private async Task InitializeAsync(int retryCount = 0)
     {
         ApplyTargetDisplay();
 
@@ -138,7 +138,9 @@ public sealed class DashboardForm : Form
                 userDataFolder: _configService.WebView2DataDirectory,
                 options: options);
 
+            if (IsDisposed) return;
             await _webView.EnsureCoreWebView2Async(_sharedEnv);
+            if (IsDisposed) return;
 
             var core = _webView.CoreWebView2;
             core.Settings.AreDefaultContextMenusEnabled = false;
@@ -167,7 +169,7 @@ public sealed class DashboardForm : Form
                 PushConfig(_pendingConfig);
                 if (_lastSnapshot is not null)
                 {
-                    PushSnapshot(_lastSnapshot);
+                    PushSnapshotInternal(_lastSnapshot);
                 }
             };
 
@@ -175,11 +177,16 @@ public sealed class DashboardForm : Form
         }
         catch (Exception ex)
         {
-            MessageBox.Show(
-                $"WebView2 初始化失败：{ex.Message}\n请确认系统已安装 Microsoft Edge WebView2 Runtime。",
-                "副屏监视器",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
+            Program.LogCrash($"WebView2Init(try={retryCount})", ex);
+            // 开机自启阶段绝不弹模态 MessageBox 阻塞主线程；静默延迟重试最多 2 次
+            if (retryCount < 2 && !IsDisposed)
+            {
+                await Task.Delay(3000);
+                if (!IsDisposed)
+                {
+                    await InitializeAsync(retryCount + 1);
+                }
+            }
         }
     }
 

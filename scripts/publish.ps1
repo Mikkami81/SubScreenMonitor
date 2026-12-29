@@ -10,10 +10,15 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 $projectPath = Join-Path $repoRoot "src\SubScreenMonitor\SubScreenMonitor.csproj"
 $releaseDir = Join-Path $repoRoot "artifacts\release"
 
+$dotnetExe = $null
 $dotnetCmd = Get-Command dotnet -ErrorAction SilentlyContinue
 if ($dotnetCmd) {
-    $dotnetExe = $dotnetCmd.Source
-} else {
+    $sdks = & $dotnetCmd.Source --list-sdks 2>$null
+    if ($sdks -match "^8\.") {
+        $dotnetExe = $dotnetCmd.Source
+    }
+}
+if (-not $dotnetExe) {
     $localDotnet = Join-Path $env:LOCALAPPDATA "Microsoft\dotnet\dotnet.exe"
     if (Test-Path $localDotnet) {
         $env:DOTNET_ROOT = Split-Path -Parent $localDotnet
